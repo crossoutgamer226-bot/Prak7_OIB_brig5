@@ -17,7 +17,6 @@ namespace SimpleRBAC
         private const string LOG_FILE = "transactions.log";
 
         // Классы данных (Data Models)
-        // Класс Product должен быть public, чтобы его можно было использовать в AddProductWindow.xaml.cs
         public class User
         {
             public string Username { get; set; }
@@ -31,22 +30,15 @@ namespace SimpleRBAC
             public int Quantity { get; set; }
             public decimal Price { get; set; }
 
-            // Переопределенный метод для сохранения в файл
             public override string ToString() => $"{Name}|{Quantity}|{Price}";
         }
 
         // --- ДАННЫЕ И ПРАВА ---
 
-        // Товары (ObservableCollection автоматически уведомляет ListView об изменениях)
         private ObservableCollection<Product> Products { get; set; } = new ObservableCollection<Product>();
-
-        // Словарь пользователей (User Dictionary)
         private Dictionary<string, User> Users { get; set; } = new Dictionary<string, User>();
-
-        // Текущий пользователь (Current User)
         private User CurrentUser { get; set; } = null;
 
-        // Права ролей (Role Permissions) - static readonly для константных данных
         private static readonly Dictionary<string, List<string>> RolePermissions = new Dictionary<string, List<string>>
         {
             {"admin", new List<string> {"create", "read", "update", "delete"}},
@@ -54,7 +46,6 @@ namespace SimpleRBAC
             {"guest", new List<string> {"read"}}
         };
 
-        // Права для склада (Warehouse Rights) - static readonly для константных данных
         private static readonly Dictionary<string, List<string>> WarehouseRights = new Dictionary<string, List<string>>
         {
             {"admin", new List<string> {"add", "remove", "view", "report"}},
@@ -67,7 +58,6 @@ namespace SimpleRBAC
         public MainWindow()
         {
             InitializeComponent();
-            // Привязка коллекции к ListView (Binding)
             lstProducts.ItemsSource = Products;
             InitializeFiles();
             LoadData();
@@ -75,7 +65,6 @@ namespace SimpleRBAC
 
         private void InitializeFiles()
         {
-            // Создаем файлы, если они не существуют
             if (!File.Exists(USERS_FILE))
             {
                 CreateDefaultUsers();
@@ -104,7 +93,6 @@ namespace SimpleRBAC
 
         private void CreateDefaultUsers()
         {
-            
             Users["Lev"] = new User { Username = "Lev", PasswordHash = Hash("password123"), Role = "admin" };
             Users["Soelgm"] = new User { Username = "Soelgm", PasswordHash = Hash("qwerty"), Role = "user" };
             Users["Sasha"] = new User { Username = "Sasha", PasswordHash = Hash("guest"), Role = "guest" };
@@ -167,7 +155,6 @@ namespace SimpleRBAC
                 foreach (string line in lines)
                 {
                     string[] parts = line.Split('|');
-                    // Безопасное преобразование типов
                     if (parts.Length == 3 &&
                         int.TryParse(parts[1], out int quantity) &&
                         decimal.TryParse(parts[2], out decimal price))
@@ -203,12 +190,11 @@ namespace SimpleRBAC
 
         private bool HasPermission(string right)
         {
-            // Проверяет, что пользователь авторизован, роль существует и право присутствует
-            return CurrentUser != null && WarehouseRights.ContainsKey(CurrentUser.Role) &&
-                       WarehouseRights[CurrentUser.Role].Contains(right);
+            return CurrentUser != null &&
+                   WarehouseRights.ContainsKey(CurrentUser.Role) &&
+                   WarehouseRights[CurrentUser.Role].Contains(right);
         }
 
-        // MD5-метод для хэширования
         private string Hash(string input)
         {
             using (MD5 md5 = MD5.Create())
@@ -219,7 +205,6 @@ namespace SimpleRBAC
                 StringBuilder sb = new StringBuilder();
                 foreach (byte b in hash)
                 {
-                    // Форматируем байт как двухзначное шестнадцатеричное число
                     sb.Append(b.ToString("x2"));
                 }
                 return sb.ToString();
@@ -266,7 +251,6 @@ namespace SimpleRBAC
                 foreach (string action in actions)
                 {
                     bool hasAccess = RolePermissions[CurrentUser.Role].Contains(action);
-                    // Добавляем анонимный объект для привязки данных в ListView
                     lstPermissions.Items.Add(new { Action = action, Access = hasAccess ? "Да" : "Нет" });
                 }
             }
@@ -275,7 +259,6 @@ namespace SimpleRBAC
 
         private void UpdateButtons()
         {
-            // Включаем кнопки, если у текущего пользователя есть соответствующие права
             btnAdd.IsEnabled = HasPermission("add");
             btnRemove.IsEnabled = HasPermission("remove");
             btnView.IsEnabled = HasPermission("view");
@@ -292,17 +275,12 @@ namespace SimpleRBAC
             MessageBox.Show("Вы вышли из системы.");
         }
 
-        // ----------------------------------------------------------------------
-        // ОБНОВЛЕННЫЙ МЕТОД: Использует AddProductWindow для ввода данных
-        // ----------------------------------------------------------------------
         private void BtnAdd_Click(object sender, RoutedEventArgs e)
         {
             if (HasPermission("add"))
             {
-                // Создаем и открываем диалоговое окно
                 AddProductWindow addWindow = new AddProductWindow();
 
-                // ShowDialog блокирует основное окно, пока диалог открыт
                 if (addWindow.ShowDialog() == true && addWindow.NewProduct != null)
                 {
                     Product newProduct = addWindow.NewProduct;
@@ -313,20 +291,17 @@ namespace SimpleRBAC
                     Log($"Добавление товара: {newProduct.Name}, Количество: {newProduct.Quantity}, Цена: {newProduct.Price}");
                     MessageBox.Show($"Товар '{newProduct.Name}' успешно добавлен.", "Успех", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
-                // Если DialogResult не true, операция отменена.
             }
             else
             {
                 MessageBox.Show($"Доступ запрещен. У вас нет прав 'add' (роль: {CurrentUser?.Role}).");
             }
         }
-        // ----------------------------------------------------------------------
 
         private void BtnRemove_Click(object sender, RoutedEventArgs e)
         {
             if (HasPermission("remove"))
             {
-                // Удаляем выделенный товар, если он есть
                 if (lstProducts.SelectedItem is Product selectedProduct)
                 {
                     Products.Remove(selectedProduct);
@@ -336,7 +311,6 @@ namespace SimpleRBAC
                 }
                 else if (Products.Count > 0)
                 {
-                    // Удаляем последний товар, если ничего не выбрано (логика из старого кода)
                     Product removedProduct = Products[Products.Count - 1];
                     Products.RemoveAt(Products.Count - 1);
                     SaveInventory();
